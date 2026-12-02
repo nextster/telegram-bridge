@@ -10,6 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/nextster/telegram-bridge/internal/media"
+	"github.com/nextster/telegram-bridge/internal/monitor"
 )
 
 type attachmentInput struct {
@@ -115,6 +116,15 @@ func (s *Server) downloadAttachment(ctx context.Context, req *mcp.CallToolReques
 	}
 	return nil, d, err
 }
+func (s *Server) transcribeVoice(ctx context.Context, req *mcp.CallToolRequest, in attachmentInput) (*mcp.CallToolResult, monitor.VoiceTranscription, error) {
+	account, err := s.account(req)
+	if err != nil {
+		return nil, monitor.VoiceTranscription{}, err
+	}
+	result, err := account.TranscribeVoice(ctx, in.Chat, in.MessageID)
+	return nil, result, err
+}
+
 func (s *Server) transcribeMedia(ctx context.Context, req *mcp.CallToolRequest, in transcribeInput) (*mcp.CallToolResult, media.Job, error) {
 	userID, err := principal(req)
 	if err != nil {

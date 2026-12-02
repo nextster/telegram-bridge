@@ -19,9 +19,14 @@ import (
 
 type historyReader struct {
 	page  monitor.HistoryPage
+	voice func(context.Context, string, int) (monitor.VoiceTranscription, error)
 	calls atomic.Int32
 	mu    sync.Mutex
 	opts  monitor.HistoryOptions
+}
+
+func (r *historyReader) TranscribeVoice(ctx context.Context, chat string, id int) (monitor.VoiceTranscription, error) {
+	return r.voice(ctx, chat, id)
 }
 
 func (r *historyReader) ListDialogs(context.Context, string, int) ([]monitor.TelegramDialog, error) {

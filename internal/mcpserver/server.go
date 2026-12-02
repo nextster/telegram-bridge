@@ -39,6 +39,7 @@ type Monitor interface {
 	ListDialogs(context.Context, string, int) ([]monitor.TelegramDialog, error)
 	SearchMessages(context.Context, monitor.MessageSearchOptions) ([]monitor.TelegramMessage, error)
 	GetHistoryPage(context.Context, monitor.HistoryOptions) (monitor.HistoryPage, error)
+	TranscribeVoice(context.Context, string, int) (monitor.VoiceTranscription, error)
 }
 
 type listDialogsInput struct {
@@ -133,6 +134,14 @@ func New(options Options) *Server {
 		Description: "Read date-bounded or paginated history. Free by default. With process_media=true and confirm_paid=true, queue all supported media in the returned page and wait for their cached results. has_more means older pages remain; pending/failed media is never reported as complete.",
 		Annotations: historyAnnotations,
 	}, server.getHistory)
+	if server.accounts != nil {
+		no := false
+		mcp.AddTool(mcpServer, &mcp.Tool{
+			Name:        "telegram_transcribe_voice",
+			Description: "Explicitly transcribe one voice message through Telegram using the connected account. May consume its Telegram transcription quota. Does not download audio or use OpenRouter. Repeat the same call if status is pending. Only call for voice messages the user asked to transcribe.",
+			Annotations: &mcp.ToolAnnotations{DestructiveHint: &no},
+		}, server.transcribeVoice)
+	}
 	if server.media != nil {
 		server.addMediaTools(mcpServer)
 	}

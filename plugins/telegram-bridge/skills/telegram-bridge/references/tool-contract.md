@@ -104,6 +104,23 @@ the same bearer token as MCP. To save the original, write the GET response bytes
 to a local file. The server caches the unmodified Telegram file without starting
 recognition or calling an AI provider.
 
+`telegram_transcribe_voice` accepts only `chat` and `message_id` for one voice
+message. Bridge uses the caller's existing Telegram session and sends only the
+message reference to Telegram. No audio download, OpenRouter request, or
+`confirm_paid` is involved. Call it only for explicitly requested voice
+messages.
+
+The response includes `source`, `transcription_id` (decimal string), `status`
+(`pending` or `succeeded`), and `text` (possibly empty or partial while
+pending). Repeat the same call after a short delay to get the latest result.
+`trial_remaining` and `trial_reset_at` appear when Telegram supplies quota
+information. These fields describe the original response and may be cached.
+Telegram may reject the request with `telegram_premium_required` (the account
+does not have a usable trial or Premium entitlement), `telegram_voice_too_long`,
+`telegram_flood_wait`, or an access/message error. Bridge does not switch to
+paid recognition. The tool has no paid `job_id` and does not use
+`telegram_get_transcription`.
+
 `telegram_transcribe_media` additionally accepts:
 
 - `confirm_paid` (required boolean): must be `true` after an explicit user request.

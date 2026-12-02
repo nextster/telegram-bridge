@@ -38,6 +38,8 @@ type Handler struct {
 	mediaJobs    chan privateMediaJob
 	mediaMu      sync.Mutex
 	mediaPending map[int]time.Time
+
+	transcriptions voiceTranscriptions
 }
 
 // Service is the runtime of one Telegram account. Every Service serves exactly
@@ -516,6 +518,8 @@ func (h *Handler) handleUpdate(ctx context.Context, update tg.UpdateClass, priva
 		return h.handleMessageClass(ctx, typed.Message, privateDialogs)
 	case *tg.UpdateDeleteMessages:
 		return h.handleDeletedPrivateMessages(ctx, typed.Messages)
+	case *tg.UpdateTranscribedAudio:
+		h.transcriptions.update(typed)
 	}
 	return nil
 }
