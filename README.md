@@ -10,6 +10,7 @@ notification API, tokens and dashboard. There is no administrator role.
 - Telegram user API monitoring via `gotd/td`.
 - Mini App compatible web UI via `net/http` and `html/template`.
 - MCP access to the caller's own Telegram account, with explicit cloud media processing.
+- Native Telegram voice transcription through the caller's connected account.
 - OpenRouter voice/video-note transcription and separately stored image description/OCR.
 - Fly.io deployment with a persistent `/data` volume.
 
@@ -163,8 +164,8 @@ upgrading.
 Telegram account. Each user creates a notification token and allows groups on
 their dashboard; a token can post only to its owner's groups, only as its owner.
 Notification tokens are not accepted by MCP, and MCP tokens are not accepted
-here. MCP exposes no send tool; its media recognition actions require explicit
-paid-processing requests.
+here. MCP exposes no send tool. OpenRouter media recognition requires an explicit
+paid-processing request.
 
 The JSON request contains `chat`, `event_id` and `text`. SQLite receipts deduplicate
 an event across clients and server restarts. See [API setup and recovery](docs/NOTIFICATIONS.md)
@@ -241,6 +242,7 @@ Media tools (available when the user API and MCP are configured):
 
 - `telegram_get_attachment` reads metadata without downloading or calling AI.
 - `telegram_download_attachment` caches an original and returns a bearer-protected download URL.
+- `telegram_transcribe_voice` uses Telegram to transcribe a voice message, subject to the account's Telegram quota. Repeat the same call if it returns `pending`.
 - `telegram_transcribe_media` explicitly queues paid voice/video-note transcription.
 - `telegram_get_transcription` reads its status and full cached result.
 - `telegram_analyze_image` explicitly queues paid image description and OCR.

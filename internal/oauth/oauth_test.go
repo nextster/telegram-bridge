@@ -345,6 +345,9 @@ func (emptyAccount) SearchMessages(context.Context, monitor.MessageSearchOptions
 func (emptyAccount) GetHistoryPage(context.Context, monitor.HistoryOptions) (monitor.HistoryPage, error) {
 	return monitor.HistoryPage{}, nil
 }
+func (emptyAccount) TranscribeVoice(context.Context, string, int) (monitor.VoiceTranscription, error) {
+	return monitor.VoiceTranscription{}, nil
+}
 
 func TestSDKClientConnectsAfterTelegramApproval(t *testing.T) {
 	for _, method := range []string{"", "none", "client_secret_post"} {
@@ -385,7 +388,7 @@ func TestSDKClientConnectsAfterTelegramApproval(t *testing.T) {
 			if err != nil {
 				t.Fatalf("list tools: %v", err)
 			}
-			if len(tools.Tools) != 3 {
+			if len(tools.Tools) != 4 {
 				t.Fatalf("tool count = %d", len(tools.Tools))
 			}
 			grants, err := h.store.ListOAuthGrants(context.Background(), adminUserID)

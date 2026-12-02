@@ -1,4 +1,17 @@
-# Cloud media recognition
+# Media recognition
+
+## Native Telegram voice transcription
+
+For a requested voice message, call `telegram_transcribe_voice` with its exact
+`chat` and `message_id`. The connected user session calls Telegram's
+[`messages.transcribeAudio`](https://core.telegram.org/api/transcribe). Bridge
+does not download the audio or send it to OpenRouter. Repeat the same call to
+read a pending or completed result. Telegram may return partial text and
+enforce trial quota or duration limits. Bridge rechecks message access on each
+call and keeps recent results in the account monitor's memory. Restarting the
+monitor discards that cache. Errors never trigger paid processing.
+
+## Paid OpenRouter recognition
 
 The existing `telegram-bridge serve` process downloads Telegram attachments
 through its live authorized gotd client. One background worker pool processes
@@ -334,7 +347,7 @@ Fly memory setting becomes 512 MB. Use the regular Dockerfile/deploy path.
    fly deploy --app telegram-bridge --config fly.toml --ha=false --strategy immediate
    ```
 
-5. Verify `/healthz`, MCP authorization, all eleven discovered tools, original
+5. Verify `/healthz`, MCP authorization, discovery of the documented tools, original
    download authorization, and `ffmpeg`/`ffprobe` in the running image. Set
    `TELEGRAM_BRIDGE_MEDIA_ENABLED=true` through an approved Fly config/secret
    update only when the paid smoke test is authorized. Restart/new MCP task

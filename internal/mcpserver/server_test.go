@@ -3,11 +3,13 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/nextster/telegram-bridge/internal/monitor"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -30,7 +32,14 @@ func TestServerRejectsMissingToken(t *testing.T) {
 }
 
 func TestMCPHandshakeAndToolsList(t *testing.T) {
-	httpServer := httptest.NewServer(New(Options{VerifyToken: testVerifier(map[string]int64{"secret": testUser}), Accounts: accountsFor(map[int64]Monitor{testUser: &historyReader{}})}))
+	account := &historyReader{voice: func(_ context.Context, chat string, id int) (monitor.VoiceTranscription, error) {
+		if chat != "chat:9" || id != 7 {
+			return monitor.VoiceTranscription{}, fmt.Errorf("wrong voice reference: %s/%d", chat, id)
+		}
+		left := 0
+		return monitor.VoiceTranscription{Status: "pending", Text: "partial", TranscriptionID: "42", TrialRemaining: &left}, nil
+	}}
+	httpServer := httptest.NewServer(New(Options{VerifyToken: testVerifier(map[string]int64{"secret": testUser}), Accounts: accountsFor(map[int64]Monitor{testUser: account})}))
 	defer httpServer.Close()
 
 	baseTransport := http.DefaultTransport
@@ -54,11 +63,25 @@ func TestMCPHandshakeAndToolsList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list tools: %v", err)
 	}
-	if len(result.Tools) != 3 {
-		t.Fatalf("tool count = %d, want 3", len(result.Tools))
+	if len(result.Tools) != 4 {
+		t.Fatalf("tool count = %d, want 4", len(result.Tools))
+	}
+	voice, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "telegram_transcribe_voice", Arguments: map[string]any{"chat": "chat:9", "message_id": 7}})
+	if err != nil || voice.IsError {
+		t.Fatalf("native transcription without paid service: %+v, %v", voice, err)
+	}
+	data := voice.StructuredContent.(map[string]any)
+	if data["status"] != "pending" || data["text"] != "partial" || data["trial_remaining"] != float64(0) {
+		t.Fatalf("unexpected native transcription response: %v", data)
 	}
 	foundHistory := false
 	for _, tool := range result.Tools {
+		if tool.Name == "telegram_transcribe_voice" {
+			if a := tool.Annotations; a == nil || a.ReadOnlyHint || a.DestructiveHint == nil || *a.DestructiveHint {
+				t.Fatal("wrong native transcription annotation")
+			}
+			continue
+		}
 		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 			t.Fatalf("tool %q is not marked read-only", tool.Name)
 		}

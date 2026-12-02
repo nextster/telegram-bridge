@@ -31,19 +31,32 @@ func (s *Service) Attachment(ctx context.Context, chat string, id int) (media.At
 }
 
 func (s *Service) attachment(ctx context.Context, chat string, id int) (media.Attachment, tg.InputFileLocationClass, error) {
-	if err := media.ValidateReference(chat, id); err != nil {
+	api, userID, peer, err := s.mediaPeer(ctx, chat, id)
+	if err != nil {
 		return media.Attachment{}, nil, err
+	}
+	return s.peerAttachment(ctx, api, userID, peer, chat, id)
+}
+
+func (s *Service) mediaPeer(ctx context.Context, chat string, id int) (*tg.Client, int64, tg.InputPeerClass, error) {
+	if err := media.ValidateReference(chat, id); err != nil {
+		return nil, 0, nil, err
 	}
 	api, userID, err := s.readyAPI()
 	if err != nil {
-		return media.Attachment{}, nil, media.Retry("telegram_unavailable", 30*time.Second)
+		return nil, 0, nil, media.Retry("telegram_unavailable", 30*time.Second)
 	}
 	peer, err := s.resolvePeer(ctx, userID, chat)
 	if err != nil {
-		return media.Attachment{}, nil, media.Fail("unknown_chat")
+		return nil, 0, nil, media.Fail("unknown_chat")
 	}
+	return api, userID, peer, nil
+}
+
+func (s *Service) peerAttachment(ctx context.Context, api *tg.Client, userID int64, peer tg.InputPeerClass, chat string, id int) (media.Attachment, tg.InputFileLocationClass, error) {
 	ids := []tg.InputMessageClass{&tg.InputMessageID{ID: id}}
 	var result tg.MessagesMessagesClass
+	var err error
 	if ch, ok := peer.(*tg.InputPeerChannel); ok {
 		result, err = api.ChannelsGetMessages(ctx, &tg.ChannelsGetMessagesRequest{Channel: &tg.InputChannel{ChannelID: ch.ChannelID, AccessHash: ch.AccessHash}, ID: ids})
 	} else {
