@@ -1,6 +1,6 @@
 # telegram-bridge MCP tool contract
 
-The server exposes three history/search tools, eight media tools, and seven radar tools over Streamable HTTP at `https://telegram-bridge.fly.dev/mcp`. Authentication uses OAuth: on first use Codex opens the Telegram sign-in (`codex mcp login telegram-bridge`). Tools act only on the Telegram account that signed in. Media tools appear after the new server is deployed. Start a new task after deployment to refresh MCP discovery.
+The server exposes three history/search tools, two profile photo tools, nine attachment and transcription tools, and seven radar tools over Streamable HTTP at `https://telegram-bridge.fly.dev/mcp`. Authentication uses OAuth. On first use Codex opens the Telegram sign-in (`codex mcp login telegram-bridge`). Tools act only on the Telegram account that signed in. Start a new task after deployment to refresh MCP discovery.
 
 ## `telegram_list_dialogs`
 
@@ -68,6 +68,7 @@ Message results include:
 - `id`: Telegram message ID.
 - `chat`: stable peer metadata.
 - `sender`: display metadata when known.
+- `sender_id` and `sender_username`: numeric user ID and optional active username for an identified user sender. Channel or anonymous senders have no user ID.
 - `date`: original message timestamp in UTC.
 - `edited_at`: latest known edit timestamp in UTC, omitted for messages with no edit date.
 - `text`: message text or caption; it can be empty for media-only messages.
@@ -85,6 +86,28 @@ All optional fields are absent rather than populated with placeholder zero value
 Copy all path components exactly from the tool result. Do not derive them from titles, sender names, or guessed peer IDs.
 
 The MCP surface cannot send, edit, forward, or delete messages. It does not expose secret chats or the bot's deleted-message snapshot archive.
+
+## Profile photos
+
+Use either `username` (exact handle with optional `@`) or the pair `chat`
+and `message_id`. The latter resolves the sending user of that exact message,
+including in a group. Neither tool accepts display names, URLs or file references.
+Check the returned numeric `user_id` against `sender_id` when using a message.
+The optional `username` can be a primary handle different from the requested alias.
+
+`telegram_list_profile_photos` takes optional `limit` (1..100, default 20) and
+`offset` (default 0). It returns optional `current` metadata and `photos` in
+Telegram order. An entry has `photo_id` (decimal string), `current` (boolean),
+`width`, `height`, `size_bytes` and, when known, `date` (UTC upload time).
+The current photo may also be in the list. Keep the same target, use
+`next_offset` as `offset` while `has_more` and deduplicate by `photo_id`.
+
+`telegram_get_profile_photo` accepts an optional `photo_id` string from that
+user's list. Omit it for the current profile photo. `status: available` includes
+`photo` metadata, `sha256` and an MCP `image` block. Decode its base64 `data`
+once for the original Telegram JPEG (largest still, up to 4 MiB). Verify its
+digest and the exact IDs. `status: unavailable` carries no image. Never use a
+different photo to fill a gap. No paid processing or message changes occur.
 
 ## Media tools
 

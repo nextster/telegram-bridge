@@ -53,7 +53,7 @@ func (s *Service) mediaPeer(ctx context.Context, chat string, id int) (*tg.Clien
 	return api, userID, peer, nil
 }
 
-func (s *Service) peerAttachment(ctx context.Context, api *tg.Client, userID int64, peer tg.InputPeerClass, chat string, id int) (media.Attachment, tg.InputFileLocationClass, error) {
+func peerMessage(ctx context.Context, api *tg.Client, peer tg.InputPeerClass, chat string, id int) (*tg.Message, tg.MessagesMessagesClass, error) {
 	ids := []tg.InputMessageClass{&tg.InputMessageID{ID: id}}
 	var result tg.MessagesMessagesClass
 	var err error
@@ -63,10 +63,9 @@ func (s *Service) peerAttachment(ctx context.Context, api *tg.Client, userID int
 		result, err = api.MessagesGetMessages(ctx, ids)
 	}
 	if err != nil {
-		return media.Attachment{}, nil, mediaTelegramError(err)
+		return nil, nil, mediaTelegramError(err)
 	}
 	items, _, _ := messageParts(result)
-	var msg *tg.Message
 	for _, item := range items {
 		m, ok := item.(*tg.Message)
 		if !ok || m.ID != id {
@@ -75,12 +74,16 @@ func (s *Service) peerAttachment(ctx context.Context, api *tg.Client, userID int
 		pt, pid := peerInfo(m.PeerID)
 		// Non-channel IDs are account-wide. Never accept a message from another chat.
 		if peerKey(pt, pid) == chat {
-			msg = m
-			break
+			return m, result, nil
 		}
 	}
-	if msg == nil {
-		return media.Attachment{}, nil, media.Fail("message_not_found")
+	return nil, nil, media.Fail("message_not_found")
+}
+
+func (s *Service) peerAttachment(ctx context.Context, api *tg.Client, userID int64, peer tg.InputPeerClass, chat string, id int) (media.Attachment, tg.InputFileLocationClass, error) {
+	msg, result, err := peerMessage(ctx, api, peer, chat, id)
+	if err != nil {
+		return media.Attachment{}, nil, err
 	}
 	mapped, err := s.messagesFromResult(ctx, userID, result)
 	if err != nil {

@@ -1,4 +1,32 @@
-# Media recognition
+# Media downloads and recognition
+
+## Profile photos
+
+Both read-only tools accept an exact username (with or without `@`) or
+the sender's message reference. For example, call `telegram_list_profile_photos`
+with `{"username":"@example","limit":20}` or
+`{"chat":"channel:123","message_id":456}`. Use real chat keys and message
+IDs from search or history. Forwarded content and anonymous channel posts
+never identify another user as the sender.
+
+The result includes `user_id`, the primary `username` when available, and
+`current` when the user's profile photo is visible. The `photos` array follows
+[Telegram's profile photo history](https://core.telegram.org/method/photos.getUserPhotos)
+and can include the current photo. Match `photo_id` strings to deduplicate.
+`date` is the [upload time](https://core.telegram.org/constructor/photo) in UTC,
+omitted when unknown. It does not establish when a photo was made current.
+Pass `next_offset` as `offset` with the same target while `has_more` is true
+(default limit 20, maximum 100).
+
+Call `telegram_get_profile_photo` with the same target for the current photo,
+or add `"photo_id":"9007199254740993"` using the exact string from a list entry.
+Check the returned user and photo IDs. For `status: available`, decode the
+base64 `data` of the MCP `image` block once, save those bytes as JPEG and
+compare their SHA-256 with `sha256`. This is the largest Telegram still image
+(up to 4 MiB), including for video avatars. Each request uses the connected
+account and checks access again. No persistent file cache, public URL or AI
+service is involved. `status: unavailable` has no image. Never infer the reason
+from an empty result or substitute an older photo for a hidden current one.
 
 ## Native Telegram voice transcription
 

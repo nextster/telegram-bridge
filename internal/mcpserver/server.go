@@ -39,6 +39,8 @@ type Monitor interface {
 	ListDialogs(context.Context, string, int) ([]monitor.TelegramDialog, error)
 	SearchMessages(context.Context, monitor.MessageSearchOptions) ([]monitor.TelegramMessage, error)
 	GetHistoryPage(context.Context, monitor.HistoryOptions) (monitor.HistoryPage, error)
+	ListProfilePhotos(context.Context, monitor.ProfileTarget, int, int) (monitor.ProfilePhotoPage, error)
+	GetProfilePhoto(context.Context, monitor.ProfileTarget, string) (monitor.ProfilePhotoResult, []byte, error)
 	TranscribeVoice(context.Context, string, int) (monitor.VoiceTranscription, error)
 }
 
@@ -135,6 +137,16 @@ func New(options Options) *Server {
 		Annotations: historyAnnotations,
 	}, server.getHistory)
 	if server.accounts != nil {
+		mcp.AddTool(mcpServer, &mcp.Tool{
+			Name:        "telegram_list_profile_photos",
+			Description: "List the current profile photo and a page of visible profile photos with upload dates. Use either exact username or chat and message_id for the sender. Continue with next_offset while has_more. No downloads or AI.",
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		}, server.listProfilePhotos)
+		mcp.AddTool(mcpServer, &mcp.Tool{
+			Name:        "telegram_get_profile_photo",
+			Description: "Return the current profile photo or an exact photo_id from telegram_list_profile_photos as a JPEG image block. Use either exact username or chat and message_id for the sender. Returns unavailable without an image for missing photos. No AI.",
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		}, server.getProfilePhoto)
 		no := false
 		mcp.AddTool(mcpServer, &mcp.Tool{
 			Name:        "telegram_transcribe_voice",
