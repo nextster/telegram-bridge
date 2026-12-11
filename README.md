@@ -238,6 +238,15 @@ History and search tools:
 - `telegram_search_messages` searches globally or within one returned chat key.
 - `telegram_get_history` reads date-bounded/paginated history; explicit `process_media: true` with `confirm_paid: true` queues and waits for supported media in the returned page.
 
+History and search include `sender_id` for identified users and
+`sender_username` when available. Use a message's `chat.key` and `id` to
+identify its sender even when display names match.
+
+Profile photos (read-only, no AI):
+
+- `telegram_list_profile_photos` returns the current photo and paginated visible history with upload dates. Supply either `username` or both `chat` and `message_id`.
+- `telegram_get_profile_photo` takes the same target and returns the largest available JPEG in an MCP image block. Omit `photo_id` for the current photo or pass a listed ID as a string. See [profile photo examples](docs/MEDIA.md#profile-photos).
+
 Media tools (available when the user API and MCP are configured):
 
 - `telegram_get_attachment` reads metadata without downloading or calling AI.

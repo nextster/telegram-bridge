@@ -1,12 +1,14 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/nextster/telegram-bridge/internal/monitor"
@@ -39,6 +41,28 @@ func TestMCPHandshakeAndToolsList(t *testing.T) {
 		left := 0
 		return monitor.VoiceTranscription{Status: "pending", Text: "partial", TranscriptionID: "42", TrialRemaining: &left}, nil
 	}}
+	profile := monitor.ProfileUser{UserID: 42, Username: "testuser"}
+	date := time.Unix(1700000000, 0).UTC()
+	photo := monitor.ProfilePhoto{PhotoID: "9007199254740993", Date: &date, Current: true}
+	account.listPhotos = func(_ context.Context, target monitor.ProfileTarget, offset, limit int) (monitor.ProfilePhotoPage, error) {
+		if target != (monitor.ProfileTarget{Chat: "chat:9", MessageID: 7}) || offset != 10 || limit != 5 {
+			return monitor.ProfilePhotoPage{}, fmt.Errorf("wrong target or cursor")
+		}
+		return monitor.ProfilePhotoPage{ProfileUser: profile, Current: &photo, Photos: []monitor.ProfilePhoto{photo}}, nil
+	}
+	original := []byte{0xff, 0xd8, 0x00, 0xff, 0xd9}
+	account.getPhoto = func(_ context.Context, target monitor.ProfileTarget, id string) (monitor.ProfilePhotoResult, []byte, error) {
+		if target != (monitor.ProfileTarget{Username: "@testuser"}) {
+			return monitor.ProfilePhotoResult{}, nil, fmt.Errorf("wrong username")
+		}
+		if id == "" {
+			return monitor.ProfilePhotoResult{ProfileUser: profile, Status: "unavailable"}, nil, nil
+		}
+		if id != photo.PhotoID {
+			return monitor.ProfilePhotoResult{}, nil, fmt.Errorf("photo ID changed")
+		}
+		return monitor.ProfilePhotoResult{ProfileUser: profile, Status: "available", Photo: &photo}, original, nil
+	}
 	httpServer := httptest.NewServer(New(Options{VerifyToken: testVerifier(map[string]int64{"secret": testUser}), Accounts: accountsFor(map[int64]Monitor{testUser: account})}))
 	defer httpServer.Close()
 
@@ -63,8 +87,31 @@ func TestMCPHandshakeAndToolsList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list tools: %v", err)
 	}
-	if len(result.Tools) != 4 {
-		t.Fatalf("tool count = %d, want 4", len(result.Tools))
+	if len(result.Tools) != 6 {
+		t.Fatalf("tool count = %d, want 6", len(result.Tools))
+	}
+	page, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "telegram_list_profile_photos", Arguments: map[string]any{"chat": "chat:9", "message_id": 7, "offset": 10, "limit": 5}})
+	if err != nil || page.IsError {
+		t.Fatalf("list photos: %+v %v", page, err)
+	}
+	fields := page.StructuredContent.(map[string]any)
+	current := fields["current"].(map[string]any)
+	if fields["user_id"] != float64(42) || fields["username"] != "testuser" || current["photo_id"] != photo.PhotoID || current["date"] != date.Format(time.RFC3339) {
+		t.Fatalf("bad profile metadata: %+v", fields)
+	}
+	get := &mcp.CallToolParams{Name: "telegram_get_profile_photo", Arguments: map[string]any{"username": "@testuser", "photo_id": current["photo_id"]}}
+	got, err := session.CallTool(t.Context(), get)
+	if err != nil || got.IsError || len(got.Content) != 2 || got.StructuredContent.(map[string]any)["status"] != "available" {
+		t.Fatalf("get photo: %+v %v", got, err)
+	}
+	block := got.Content[1].(*mcp.ImageContent)
+	if block.MIMEType != "image/jpeg" || !bytes.Equal(block.Data, original) {
+		t.Fatal("image block changed the JPEG")
+	}
+	get.Arguments = map[string]any{"username": "@testuser"}
+	missing, err := session.CallTool(t.Context(), get)
+	if err != nil || missing.IsError || len(missing.Content) != 1 || missing.StructuredContent.(map[string]any)["status"] != "unavailable" {
+		t.Fatalf("unavailable: %+v %v", missing, err)
 	}
 	voice, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "telegram_transcribe_voice", Arguments: map[string]any{"chat": "chat:9", "message_id": 7}})
 	if err != nil || voice.IsError {
@@ -104,7 +151,7 @@ func TestMCPHandshakeAndToolsList(t *testing.T) {
 			t.Fatalf("decode history output schema: %v", err)
 		}
 		messageProperties := schema.Properties["messages"].Items.Properties
-		for _, name := range []string{"reply_to_id", "topic_id", "media_kind", "edited_at"} {
+		for _, name := range []string{"reply_to_id", "topic_id", "media_kind", "edited_at", "sender_id", "sender_username"} {
 			if _, ok := messageProperties[name]; !ok {
 				t.Errorf("history output schema is missing message property %q: %s", name, rawSchema)
 			}

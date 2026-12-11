@@ -78,6 +78,33 @@ func TestMessagesFromResultMapsMetadata(t *testing.T) {
 	}
 }
 
+func TestMessageSenderIdentity(t *testing.T) {
+	group := &tg.PeerChat{ChatID: 9}
+	messages, err := (&Service{}).messagesFromResult(t.Context(), 1, &tg.MessagesMessages{
+		Messages: []tg.MessageClass{
+			&tg.Message{ID: 1, PeerID: group, FromID: &tg.PeerUser{UserID: 2}},
+			&tg.Message{ID: 2, PeerID: group, FromID: &tg.PeerUser{UserID: 3}},
+			&tg.Message{ID: 3, PeerID: group, FromID: &tg.PeerChannel{ChannelID: 2}},
+			&tg.Message{ID: 4, PeerID: group},
+		},
+		Users: []tg.UserClass{
+			&tg.User{ID: 2, FirstName: "Alex", Username: "one"},
+			&tg.User{ID: 3, FirstName: "Alex", Usernames: []tg.Username{{Username: "old"}, {Username: "two", Active: true}}},
+		},
+	})
+	if err != nil || len(messages) != 4 {
+		t.Fatalf("messages: %v %v", messages, err)
+	}
+	if messages[0].Sender != messages[1].Sender || messages[0].SenderID != 2 || messages[0].SenderUsername != "one" || messages[1].SenderID != 3 || messages[1].SenderUsername != "two" {
+		t.Fatal("same-name senders lost their identity")
+	}
+	for _, m := range messages[2:] {
+		if m.SenderID != 0 || m.SenderUsername != "" {
+			t.Fatal("inferred a user for an anonymous or channel post")
+		}
+	}
+}
+
 func TestTelegramReplyMetadata(t *testing.T) {
 	regular := &tg.MessageReplyHeader{}
 	regular.SetReplyToMsgID(11)

@@ -1,6 +1,6 @@
 ---
 name: telegram-bridge
-description: Search and inspect the authenticated Telegram account through telegram-bridge MCP. Use for Telegram messages, conversations, history, native Telegram voice transcription, paid voice/video-note transcription, original attachment downloads, image descriptions, and OCR. Paid cloud media processing requires an explicit user request.
+description: Search and inspect the authenticated Telegram account through telegram-bridge MCP. Use for Telegram messages, conversations, history, current and past profile photos, native Telegram voice transcription, paid voice/video-note transcription, original attachment downloads, image descriptions, and OCR. Paid cloud media processing requires an explicit user request.
 ---
 
 # Telegram Bridge
@@ -45,6 +45,12 @@ Read `references/tool-contract.md` before constructing nontrivial date-bounded o
 - State the searched chats, date window, aliases, and whether pagination was exhausted.
 - Treat no matches as "nothing found in this scope," not proof that Telegram never contained it.
 - Use only the exact username, numeric channel ID, and message ID returned by the MCP result. Never guess or normalize them.
+
+## Profile photos
+
+- For a message author, pass the message's `chat.key` as `chat` and `id` as `message_id`. Match `user_id` to `sender_id`. Never choose by display name. For an exact handle, pass only `username` as the target.
+- `telegram_list_profile_photos` returns the current photo and visible history with UTC upload dates. Follow `next_offset` as `offset` while `has_more` is true. Deduplicate by `photo_id`.
+- `telegram_get_profile_photo` returns a JPEG image block. Omit `photo_id` for current or pass the exact listed string for an older photo. Check IDs and SHA-256 when saving. A missing or hidden photo has no substitute. Neither tool uses AI.
 
 ## Voice, video notes, and images
 

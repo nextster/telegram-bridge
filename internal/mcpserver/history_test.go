@@ -18,11 +18,21 @@ import (
 )
 
 type historyReader struct {
-	page  monitor.HistoryPage
-	voice func(context.Context, string, int) (monitor.VoiceTranscription, error)
-	calls atomic.Int32
-	mu    sync.Mutex
-	opts  monitor.HistoryOptions
+	page       monitor.HistoryPage
+	listPhotos func(context.Context, monitor.ProfileTarget, int, int) (monitor.ProfilePhotoPage, error)
+	getPhoto   func(context.Context, monitor.ProfileTarget, string) (monitor.ProfilePhotoResult, []byte, error)
+	voice      func(context.Context, string, int) (monitor.VoiceTranscription, error)
+	calls      atomic.Int32
+	mu         sync.Mutex
+	opts       monitor.HistoryOptions
+}
+
+func (r *historyReader) ListProfilePhotos(ctx context.Context, target monitor.ProfileTarget, offset, limit int) (monitor.ProfilePhotoPage, error) {
+	return r.listPhotos(ctx, target, offset, limit)
+}
+
+func (r *historyReader) GetProfilePhoto(ctx context.Context, target monitor.ProfileTarget, id string) (monitor.ProfilePhotoResult, []byte, error) {
+	return r.getPhoto(ctx, target, id)
 }
 
 func (r *historyReader) TranscribeVoice(ctx context.Context, chat string, id int) (monitor.VoiceTranscription, error) {

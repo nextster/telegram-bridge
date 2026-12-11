@@ -348,6 +348,12 @@ func (emptyAccount) GetHistoryPage(context.Context, monitor.HistoryOptions) (mon
 func (emptyAccount) TranscribeVoice(context.Context, string, int) (monitor.VoiceTranscription, error) {
 	return monitor.VoiceTranscription{}, nil
 }
+func (emptyAccount) ListProfilePhotos(context.Context, monitor.ProfileTarget, int, int) (monitor.ProfilePhotoPage, error) {
+	return monitor.ProfilePhotoPage{}, nil
+}
+func (emptyAccount) GetProfilePhoto(context.Context, monitor.ProfileTarget, string) (monitor.ProfilePhotoResult, []byte, error) {
+	return monitor.ProfilePhotoResult{}, nil, nil
+}
 
 func TestSDKClientConnectsAfterTelegramApproval(t *testing.T) {
 	for _, method := range []string{"", "none", "client_secret_post"} {
@@ -388,7 +394,7 @@ func TestSDKClientConnectsAfterTelegramApproval(t *testing.T) {
 			if err != nil {
 				t.Fatalf("list tools: %v", err)
 			}
-			if len(tools.Tools) != 4 {
+			if len(tools.Tools) != 6 {
 				t.Fatalf("tool count = %d", len(tools.Tools))
 			}
 			grants, err := h.store.ListOAuthGrants(context.Background(), adminUserID)

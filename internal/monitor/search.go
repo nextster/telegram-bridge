@@ -32,16 +32,18 @@ type TelegramDialog struct {
 }
 
 type TelegramMessage struct {
-	ID        int          `json:"id"`
-	Chat      TelegramPeer `json:"chat"`
-	Sender    string       `json:"sender,omitempty"`
-	Date      time.Time    `json:"date"`
-	EditedAt  *time.Time   `json:"edited_at,omitempty"`
-	Text      string       `json:"text"`
-	ReplyToID int          `json:"reply_to_id,omitempty"`
-	TopicID   int          `json:"topic_id,omitempty"`
-	MediaKind string       `json:"media_kind"`
-	Outgoing  bool         `json:"outgoing,omitempty"`
+	ID             int          `json:"id"`
+	Chat           TelegramPeer `json:"chat"`
+	Sender         string       `json:"sender,omitempty"`
+	SenderID       int64        `json:"sender_id,omitempty"`
+	SenderUsername string       `json:"sender_username,omitempty"`
+	Date           time.Time    `json:"date"`
+	EditedAt       *time.Time   `json:"edited_at,omitempty"`
+	Text           string       `json:"text"`
+	ReplyToID      int          `json:"reply_to_id,omitempty"`
+	TopicID        int          `json:"topic_id,omitempty"`
+	MediaKind      string       `json:"media_kind"`
+	Outgoing       bool         `json:"outgoing,omitempty"`
 }
 
 type MessageSearchOptions struct {
@@ -270,26 +272,34 @@ func (s *Service) messagesFromResult(ctx context.Context, userID int64, result t
 			chat = TelegramPeer{Key: peerKey(peerType, peerID), Type: peerType, ID: peerID, Title: peerKey(peerType, peerID), Kind: peerType}
 		}
 		sender := ""
+		var authorID int64
+		var username string
 		if message.FromID != nil {
 			senderType, senderID := peerInfo(message.FromID)
-			if item, ok := directory[peerKey(senderType, senderID)]; ok {
-				sender = item.Title
-			} else {
-				sender = peerKey(senderType, senderID)
+			key := peerKey(senderType, senderID)
+			author := directory[key]
+			sender = author.Title
+			if sender == "" {
+				sender = key
+			}
+			if senderType == "user" {
+				authorID, username = senderID, author.Username
 			}
 		}
 		replyToID, topicID := telegramReplyMetadata(message)
 		out = append(out, TelegramMessage{
-			ID:        message.ID,
-			Chat:      chat,
-			Sender:    sender,
-			Date:      unixTime(message.Date),
-			EditedAt:  telegramEditedAt(message),
-			Text:      message.Message,
-			ReplyToID: replyToID,
-			TopicID:   topicID,
-			MediaKind: telegramMediaKind(message.Media),
-			Outgoing:  message.Out,
+			ID:             message.ID,
+			Chat:           chat,
+			Sender:         sender,
+			SenderID:       authorID,
+			SenderUsername: username,
+			Date:           unixTime(message.Date),
+			EditedAt:       telegramEditedAt(message),
+			Text:           message.Message,
+			ReplyToID:      replyToID,
+			TopicID:        topicID,
+			MediaKind:      telegramMediaKind(message.Media),
+			Outgoing:       message.Out,
 		})
 	}
 	return out, nil
@@ -460,7 +470,7 @@ func (s *Service) rememberEntities(ctx context.Context, userID int64, chats []tg
 		if !ok {
 			continue
 		}
-		username, _ := user.GetUsername()
+		username := profileUsername(user)
 		accessHash, _ := user.GetAccessHash()
 		title := strings.TrimSpace(strings.Join([]string{user.FirstName, user.LastName}, " "))
 		if title == "" {
